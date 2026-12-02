@@ -16,6 +16,7 @@ from .const import (
     device_model_label,
 )
 from .coordinator import LanbonCoordinator
+from .registry import gateway_link
 
 
 async def async_send_loip(
@@ -76,7 +77,11 @@ def build_device_info(coordinator: LanbonCoordinator, device_id: str) -> DeviceI
         and device.id != gateway_id
         and (device.role or "").lower() == "child"
     ):
-        kwargs["via_device"] = (DOMAIN, gateway_id)
+        kwargs.update(
+            gateway_link(
+                coordinator.hass, coordinator.config_entry.entry_id, gateway_id
+            )
+        )
     return DeviceInfo(**kwargs)
 
 

@@ -22,6 +22,7 @@ from .const import (
     device_model_label,
 )
 from .coordinator import LanbonCoordinator
+from .registry import gateway_link
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -55,7 +56,8 @@ def _sync_devices_from_snapshot(
     gateway_id = (info.gateway_id if info else None) or entry.data.get(CONF_GATEWAY_ID)
     registry = dr.async_get(hass)
 
-    for device in snap.devices:
+    # Register the gateway before any child, regardless of snapshot ordering.
+    for device in sorted(snap.devices, key=lambda device: device.id != gateway_id):
         model = device_model_label(
             device_model=device.model, gateway_model=gateway_model
         )
@@ -81,7 +83,7 @@ def _sync_devices_from_snapshot(
             and device.id != gateway_id
             and (device.role or "").lower() == "child"
         ):
-            kwargs["via_device"] = (DOMAIN, gateway_id)
+            kwargs.update(gateway_link(hass, entry.entry_id, gateway_id))
         reg_dev = registry.async_get_or_create(**kwargs)
         # Fix stale names from older builds that copied gateway model onto every child.
         updates: dict = {}

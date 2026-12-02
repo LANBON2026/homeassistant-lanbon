@@ -187,3 +187,45 @@ async def test_actual_install_reload_and_entity_registry_preservation(
     }
     assert before == after
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_mesh_child_links_to_gateway_when_snapshot_lists_child_first(
+    hass, entry, gateway
+):
+    from copy import deepcopy
+
+    from homeassistant.config_entries import ConfigEntryState
+    from homeassistant.helpers import device_registry as dr
+    from homeassistant.helpers import entity_registry as er
+
+    root = gateway["snapshot"]["devices"][0]
+    child = deepcopy(root)
+    child.update(
+        id="child-panel",
+        name="Mesh child",
+        role="child",
+        components=[deepcopy(root["components"][0])],
+    )
+    gateway["snapshot"]["devices"] = [child, *gateway["snapshot"]["devices"]]
+    hass.config_entries._entries[entry.entry_id] = entry
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "host": "127.0.0.1", "port": gateway["port"]}
+    )
+    await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.state is ConfigEntryState.LOADED
+    devices = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    root_device = next(
+        d for d in devices if ("lanbon", "aabbccddeeff") in d.identifiers
+    )
+    child_device = next(
+        d for d in devices if ("lanbon", "child-panel") in d.identifiers
+    )
+    assert child_device.via_device_id == root_device.id
+    entities = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert len(entities) == 6
+    assert any(
+        e.unique_id == "child-panel_switch:1" and e.device_id == child_device.id
+        for e in entities
+    )
+    assert await hass.config_entries.async_unload(entry.entry_id)
