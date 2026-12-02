@@ -6,6 +6,7 @@
 - Use aiolanbon==0.2.1 while preserving the domain, config version and entity IDs.
 - Port reviewed gateway-identity checks and authoritative HTTP snapshot refresh on WebSocket notifications.
 - Refuse unverified-gateway commands and unsupported cover position control; refresh state immediately after commands.
+- Preserve Mesh gateway links on modern and legacy HA registries, including snapshots that list a child before its gateway.
 - Document install, upgrade, troubleshooting and rollback. Retain v0.3.5 and legacy v0.2.12.
 - Release availability does not imply public catalog acceptance, Core inclusion or certification.
 
