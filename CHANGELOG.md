@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 - 2026-12-02
+
+- Prepare the existing five-platform package for HACS / Marketplace with HACS, hassfest and real HA regression workflows.
+- Use aiolanbon==0.2.1 while preserving the domain, config version and entity IDs.
+- Port reviewed gateway-identity checks and authoritative HTTP snapshot refresh on WebSocket notifications.
+- Refuse unverified-gateway commands and unsupported cover position control; refresh state immediately after commands.
+- Document install, upgrade, troubleshooting and rollback. Retain v0.3.5 and legacy v0.2.12.
+- Release availability does not imply public catalog acceptance, Core inclusion or certification.
+
 ## 0.3.5 - 2026-11-23
 
 ### Fixed

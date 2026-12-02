@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from aiolanbon import LanbonAuthError, LanbonError
-
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -27,18 +26,21 @@ async def async_send_loip(
     params: dict,
 ) -> None:
     """Send one LOIP command and refresh. Auth failure reauths the entry."""
+    if not coordinator.gateway_verified or not coordinator.last_update_success:
+        raise HomeAssistantError(
+            "Gateway connection is not verified; reconnect and retry"
+        )
     try:
         await coordinator.client.send_command(device_id, component_id, command, params)
     except LanbonAuthError as err:
         raise ConfigEntryAuthFailed("unauthorized") from err
     except LanbonError as err:
         raise HomeAssistantError(str(err)) from err
-    await coordinator.async_request_refresh()
+    coordinator._force_snapshot = True
+    await coordinator.async_refresh()
 
 
-def build_device_info(
-    coordinator: LanbonCoordinator, device_id: str
-) -> DeviceInfo:
+def build_device_info(coordinator: LanbonCoordinator, device_id: str) -> DeviceInfo:
     """Build DeviceInfo from the per-device LOIP row (not gateway /info alone)."""
     info = coordinator.info
     snap = coordinator.data
@@ -54,9 +56,8 @@ def build_device_info(
         gateway_model=gateway_model,
     )
     manufacturer = (
-        (device.manufacturer if device and device.manufacturer else None)
-        or MANUFACTURER
-    )
+        device.manufacturer if device and device.manufacturer else None
+    ) or MANUFACTURER
     kwargs: dict[str, Any] = {
         "identifiers": {(DOMAIN, device_id)},
         "manufacturer": manufacturer,

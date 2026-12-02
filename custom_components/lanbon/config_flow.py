@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import voluptuous as vol
 from aiolanbon import (
     LanbonAuthError,
     LanbonClient,
@@ -12,8 +13,6 @@ from aiolanbon import (
     LanbonTimeoutError,
 )
 from aiolanbon.models import GatewayInfo
-import voluptuous as vol
-
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_TOKEN
 from homeassistant.core import HomeAssistant
@@ -90,7 +89,7 @@ class LanbonConfigFlow(ConfigFlow, domain=DOMAIN):
         except ApiDisabled:
             errors["base"] = "api_disabled"
             return None
-        except (LanbonConnectionError, LanbonTimeoutError, OSError, TimeoutError):
+        except LanbonConnectionError, LanbonTimeoutError, OSError, TimeoutError:
             errors["base"] = "cannot_connect"
             return None
         except Exception:
@@ -98,7 +97,10 @@ class LanbonConfigFlow(ConfigFlow, domain=DOMAIN):
             errors["base"] = "cannot_connect"
             return None
 
-        gateway_id = info.gateway_id or self._gateway_id or host
+        gateway_id = info.gateway_id
+        if not gateway_id:
+            errors["base"] = "cannot_connect"
+            return None
         title = info.model or info.manufacturer or "LANBON"
         await self.async_set_unique_id(gateway_id)
         if update_entry and self._reauth_entry is not None:
@@ -168,7 +170,11 @@ class LanbonConfigFlow(ConfigFlow, domain=DOMAIN):
         if self._gateway_id:
             await self.async_set_unique_id(self._gateway_id)
             self._abort_if_unique_id_configured(
-                updates={CONF_HOST: self._host, CONF_PORT: self._port, CONF_SCHEME: self._scheme}
+                updates={
+                    CONF_HOST: self._host,
+                    CONF_PORT: self._port,
+                    CONF_SCHEME: self._scheme,
+                }
             )
         return await self.async_step_discovery_confirm()
 

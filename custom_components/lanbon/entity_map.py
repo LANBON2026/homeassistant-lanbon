@@ -89,7 +89,10 @@ def brightness_levels(component: Component | None) -> list[int] | None:
     """Declared non-zero brightness steps, or None when brightness is absent."""
     if component is None:
         return None
-    if "set_brightness" not in component.commands or "brightness" not in component.features:
+    if (
+        "set_brightness" not in component.commands
+        or "brightness" not in component.features
+    ):
         return None
     return _on_levels(component.constraints, "brightness")
 
@@ -98,7 +101,10 @@ def speed_levels(component: Component | None) -> list[int] | None:
     """Declared non-zero speed steps, or None when speed levels are absent."""
     if component is None:
         return None
-    if "set_speed_level" not in component.commands or "speed_levels" not in component.features:
+    if (
+        "set_speed_level" not in component.commands
+        or "speed_levels" not in component.features
+    ):
         return None
     return _on_levels(component.constraints, "speed_level")
 
@@ -171,7 +177,9 @@ def fan_is_on(component: Component) -> bool | None:
     return bool(component.state.get("on"))
 
 
-def _iter_components(snapshot: DeviceSnapshot | None, predicate) -> list[tuple[Device, Component]]:
+def _iter_components(
+    snapshot: DeviceSnapshot | None, predicate
+) -> list[tuple[Device, Component]]:
     if snapshot is None:
         return []
     rows: list[tuple[Device, Component]] = []
@@ -182,21 +190,31 @@ def _iter_components(snapshot: DeviceSnapshot | None, predicate) -> list[tuple[D
     return rows
 
 
-def iter_switch_components(snapshot: DeviceSnapshot | None) -> list[tuple[Device, Component]]:
+def iter_switch_components(
+    snapshot: DeviceSnapshot | None,
+) -> list[tuple[Device, Component]]:
     return _iter_components(snapshot, is_switch_component)
 
 
-def iter_light_components(snapshot: DeviceSnapshot | None) -> list[tuple[Device, Component]]:
+def iter_light_components(
+    snapshot: DeviceSnapshot | None,
+) -> list[tuple[Device, Component]]:
     return _iter_components(snapshot, is_light_component)
 
 
-def iter_fan_components(snapshot: DeviceSnapshot | None) -> list[tuple[Device, Component]]:
+def iter_fan_components(
+    snapshot: DeviceSnapshot | None,
+) -> list[tuple[Device, Component]]:
     return _iter_components(snapshot, is_fan_component)
 
 
-def iter_cover_components(snapshot: DeviceSnapshot | None) -> list[tuple[Device, Component]]:
+def iter_cover_components(
+    snapshot: DeviceSnapshot | None,
+) -> list[tuple[Device, Component]]:
     return _iter_components(snapshot, is_cover_component)
 
 
-def iter_scene_components(snapshot: DeviceSnapshot | None) -> list[tuple[Device, Component]]:
+def iter_scene_components(
+    snapshot: DeviceSnapshot | None,
+) -> list[tuple[Device, Component]]:
     return _iter_components(snapshot, is_scene_component)

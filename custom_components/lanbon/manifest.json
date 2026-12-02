@@ -1,15 +1,22 @@
 {
   "domain": "lanbon",
   "name": "LANBON",
-  "codeowners": ["@LANBON2026"],
+  "codeowners": [
+    "@LANBON2026"
+  ],
   "config_flow": true,
   "documentation": "https://github.com/LANBON2026/homeassistant-lanbon#readme",
-  "iot_class": "local_polling",
   "integration_type": "hub",
-  "loggers": ["aiolanbon"],
-  "requirements": [
-    "aiolanbon==0.2.0"
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/LANBON2026/homeassistant-lanbon/issues",
+  "loggers": [
+    "aiolanbon"
   ],
-  "version": "0.3.5",
-  "zeroconf": ["_lanbon._tcp.local."]
+  "requirements": [
+    "aiolanbon==0.2.1"
+  ],
+  "version": "0.4.0",
+  "zeroconf": [
+    "_lanbon._tcp.local."
+  ]
 }

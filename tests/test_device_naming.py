@@ -1,4 +1,5 @@
 """Unit tests for per-device LOIP display name helpers."""
+
 from __future__ import annotations
 
 import importlib.util

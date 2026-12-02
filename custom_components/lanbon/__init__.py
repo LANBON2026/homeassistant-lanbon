@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import logging
+from dataclasses import dataclass
 
-from aiolanbon import LanbonAuthError, LanbonClient
+from aiolanbon import LanbonClient
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PORT, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
@@ -102,12 +101,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LanbonConfigEntry) -> bo
     session = async_get_clientsession(hass)
     client = LanbonClient(host, port, token, session, scheme=scheme)
     coordinator = LanbonCoordinator(hass, entry, client)
-    try:
-        await coordinator.async_config_entry_first_refresh()
-    except ConfigEntryAuthFailed:
-        raise
-    except Exception as err:
-        raise ConfigEntryNotReady(str(err)) from err
+    await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = LanbonRuntimeData(client=client, coordinator=coordinator)
     entry.async_on_unload(coordinator.async_on_unload)
