@@ -39,7 +39,9 @@ async def async_setup_entry(
 class LanbonCover(LanbonEntity, CoverEntity):
     @property
     def supported_features(self) -> CoverEntityFeature:
-        features = CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE | CoverEntityFeature.STOP
+        features = (
+            CoverEntityFeature.OPEN | CoverEntityFeature.CLOSE | CoverEntityFeature.STOP
+        )
         if self._position_range() is not None:
             features |= CoverEntityFeature.SET_POSITION
         return features
@@ -95,7 +97,10 @@ class LanbonCover(LanbonEntity, CoverEntity):
 
     async def async_set_cover_position(self, **kwargs: Any) -> None:
         position = kwargs.get("position")
-        lo, hi = self._position_range() or (0, 100)
+        limits = self._position_range()
+        if limits is None:
+            raise HomeAssistantError("Position control is not supported by this device")
+        lo, hi = limits
         if not isinstance(position, int) or isinstance(position, bool):
             raise HomeAssistantError("position must be an integer")
         await self._send("set_position", {"position": max(lo, min(hi, position))})
