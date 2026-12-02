@@ -34,7 +34,8 @@ async def hass(tmp_path, monkeypatch):
     instance.config.skip_pip = True
     instance.config_entries = ConfigEntries(instance, {})
     await instance.config_entries.async_initialize()
-    dr.async_setup(instance)
+    if hasattr(dr, "async_setup"):
+        dr.async_setup(instance)
     await dr.async_load(instance)
     await er.async_load(instance)
     async with ClientSession() as session:
