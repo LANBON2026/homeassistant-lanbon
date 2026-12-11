@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from aiolanbon import LanbonAuthError, LanbonError
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
@@ -34,7 +34,11 @@ async def async_send_loip(
     try:
         await coordinator.client.send_command(device_id, component_id, command, params)
     except LanbonAuthError as err:
-        raise ConfigEntryAuthFailed("unauthorized") from err
+        coordinator.config_entry.async_start_reauth(coordinator.hass)
+        raise HomeAssistantError(
+            "The LANBON gateway rejected the token. Reauthenticate the LANBON "
+            "integration in Home Assistant, then retry the action."
+        ) from err
     except LanbonError as err:
         raise HomeAssistantError(str(err)) from err
     coordinator._force_snapshot = True

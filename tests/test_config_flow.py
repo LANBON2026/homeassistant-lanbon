@@ -6,12 +6,27 @@ from unittest.mock import AsyncMock, patch
 import pytest
 from aiolanbon import LanbonAuthError, LanbonConnectionError
 from homeassistant.data_entry_flow import AbortFlow
+from homeassistant.helpers import config_validation as cv
 
 from custom_components.lanbon.config_flow import (
     ApiDisabled,
     LanbonConfigFlow,
     _validate,
 )
+
+
+@pytest.mark.parametrize("step", ["user", "discovery_confirm", "reauth_confirm"])
+async def test_token_is_serialized_as_password(hass, step):
+    flow = LanbonConfigFlow()
+    flow.hass = hass
+    flow.handler = "lanbon"
+    result = await getattr(flow, f"async_step_{step}")()
+    schema = result["data_schema"].schema
+    token_field = next(field for field in schema if field.schema == "token")
+    assert cv.custom_serializer(schema[token_field])["selector"]["text"]["type"] == (
+        "password"
+    )
+    assert schema[token_field]("test-token") == "test-token"
 
 
 @pytest.mark.asyncio

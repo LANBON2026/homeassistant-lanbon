@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 - 2026-12-11
+
+- Mask the LANBON token when adding a gateway manually or through discovery, and when reauthenticating.
+- Open Home Assistant's reauthentication flow when a gateway rejects an entity command due to an invalid token. After updating the token, retry the command on the existing entity.
+
 ## 0.4.0 - 2026-12-02
 
 - Prepare the existing five-platform package for HACS / Marketplace with HACS, hassfest and real HA regression workflows.

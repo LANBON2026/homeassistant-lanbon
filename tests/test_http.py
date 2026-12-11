@@ -6,7 +6,9 @@ import pytest
 import pytest_asyncio
 from aiohttp import ClientSession, web
 from aiolanbon import LanbonClient
-from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.config_entries import SOURCE_REAUTH, ConfigEntryState
+from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.lanbon.coordinator import LanbonCoordinator
 from custom_components.lanbon.cover import LanbonCover
@@ -23,16 +25,13 @@ async def gateway(gateway_info, snapshot):
         "snapshot": asdict(snapshot),
         "commands": [],
         "reject": False,
-        "unauthorized": False,
+        "token": "test-token",
     }
 
     @web.middleware
     async def auth(request, handler):
         assert "test-token" not in str(request.rel_url)
-        if (
-            state["unauthorized"]
-            or request.headers.get("Authorization") != "Bearer test-token"
-        ):
+        if request.headers.get("Authorization") != f"Bearer {state['token']}":
             return web.json_response({"error": "unauthorized"}, status=401)
         return await handler(request)
 
@@ -124,11 +123,47 @@ async def test_rejected_command_does_not_claim_success(hass, entry, gateway):
 
 
 async def test_authentication_rejection_requests_reauth(hass, entry, gateway):
-    async with ClientSession() as session:
-        coord = await make_coordinator(hass, entry, gateway, session)
-        gateway["unauthorized"] = True
-        with pytest.raises(ConfigEntryAuthFailed):
-            await LanbonSwitch(coord, "aabbccddeeff", "switch:1").async_turn_on()
+    hass.config_entries._entries[entry.entry_id] = entry
+    hass.config_entries.async_update_entry(
+        entry, data={**entry.data, "host": "127.0.0.1", "port": gateway["port"]}
+    )
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    registry = er.async_get(hass)
+    entity_id = registry.async_get_entity_id("switch", "lanbon", "aabbccddeeff_switch:1")
+    assert entity_id
+    gateway["token"] = "replacement-token"
+
+    for _ in range(2):
+        with pytest.raises(HomeAssistantError, match="Reauthenticate"):
+            await hass.services.async_call(
+                "switch", "turn_on", {"entity_id": entity_id}, blocking=True
+            )
+    await hass.async_block_till_done()
+    assert gateway["commands"] == []
+    (flow,) = entry.async_get_active_flows(hass, {SOURCE_REAUTH})
+    assert flow["step_id"] == "reauth_confirm"
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"token": "test-token"}
+    )
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert entry.data["token"] == "test-token"
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], {"token": "replacement-token"}
+    )
+    assert result["reason"] == "reauth_successful"
+    await hass.async_block_till_done()
+    assert not list(entry.async_get_active_flows(hass, {SOURCE_REAUTH}))
+    assert entry.state is ConfigEntryState.LOADED
+    assert entry.data["token"] == "replacement-token"
+    assert entity_id == registry.async_get_entity_id(
+        "switch", "lanbon", "aabbccddeeff_switch:1"
+    )
+    await hass.services.async_call(
+        "switch", "turn_on", {"entity_id": entity_id}, blocking=True
+    )
+    assert gateway["commands"][-1]["params"] == {"on": True}
+    assert await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_offline_then_recovered_http_refresh_restores_availability(
@@ -137,10 +172,10 @@ async def test_offline_then_recovered_http_refresh_restores_availability(
     async with ClientSession() as session:
         coord = await make_coordinator(hass, entry, gateway, session)
         entity = LanbonSwitch(coord, "aabbccddeeff", "switch:1")
-        gateway["unauthorized"] = True
+        gateway["token"] = "replacement-token"
         await coord.async_refresh()
         assert not entity.available
-        gateway["unauthorized"] = False
+        gateway["token"] = "test-token"
         await coord.async_refresh()
         assert entity.available
 
@@ -149,9 +184,6 @@ async def test_actual_install_reload_and_entity_registry_preservation(
     hass, entry, gateway
 ):
     """Load actual platforms through HA, then reload without changing entity IDs."""
-    from homeassistant.config_entries import ConfigEntryState
-    from homeassistant.helpers import entity_registry as er
-
     hass.config_entries._entries[entry.entry_id] = entry
     hass.config_entries.async_update_entry(
         entry, data={**entry.data, "host": "127.0.0.1", "port": gateway["port"]}
@@ -194,9 +226,7 @@ async def test_mesh_child_links_to_gateway_when_snapshot_lists_child_first(
 ):
     from copy import deepcopy
 
-    from homeassistant.config_entries import ConfigEntryState
     from homeassistant.helpers import device_registry as dr
-    from homeassistant.helpers import entity_registry as er
 
     root = gateway["snapshot"]["devices"][0]
     child = deepcopy(root)
